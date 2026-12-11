@@ -112,7 +112,12 @@ class CheckinManager:
         try:
             match event:
                 case CheckInStart():
-                    cron, _ = Cron.objects.get_or_create(
+                    # update_or_create, not get_or_create: when a project
+                    # changes a cron's schedule (or margins, thresholds), the
+                    # stored row must follow, otherwise the ``crons`` control
+                    # keeps checking the old slots. Sentry monitors are
+                    # upserted the same way on each check-in.
+                    cron, _ = Cron.objects.update_or_create(
                         slug=event.slug,
                         defaults={
                             "schedule_type": Cron.ScheduleType.CRONTAB,
