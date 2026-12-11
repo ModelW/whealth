@@ -22,7 +22,11 @@ except ImportError:
 
 
 if app is not None:
-    from whealth.procrastinate import ProcrastinateCron, procrastinate_task
+    from whealth.procrastinate import (
+        ProcrastinateCron,
+        procrastinate_task,
+        resolve_run_log_prune_cron,
+    )
     from whealth.registry import get_control_registry
 
     @procrastinate_task(
@@ -35,10 +39,19 @@ if app is not None:
 
     @procrastinate_task(
         app=app,
-        cron=ProcrastinateCron(expression="0 3 * * *"),
+        cron=ProcrastinateCron(
+            expression=resolve_run_log_prune_cron(
+                getattr(settings, "WHEALTH_RUN_LOG_PRUNE_CRON", None)
+            ),
+        ),
     )
     def prune_run_logs(timestamp: int) -> None:
         """Delete ``RunRecord`` rows older than the configured retention period.
+
+        It runs on the cron of Django setting ``WHEALTH_RUN_LOG_PRUNE_CRON``
+        (default ``0 3 * * *``, read once at startup). Projects whose
+        non-production environments are shut down at night move it to a
+        daytime hour, otherwise the prune never runs there.
 
         The retention is read from Django setting
         ``WHEALTH_RUN_LOG_RETENTION``.  Accepted values:

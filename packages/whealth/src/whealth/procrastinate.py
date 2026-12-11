@@ -32,6 +32,7 @@ from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING, Any
 
+from croniter import croniter  # type: ignore[import-untyped]
 from django.db import close_old_connections, reset_queries
 
 from whealth.auto_sentry import capture_exception, isolation_scope, start_transaction
@@ -41,6 +42,37 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from procrastinate import job_context, worker
+
+
+#: Default schedule of ``prune_run_logs``: daily at 3 a.m.
+DEFAULT_RUN_LOG_PRUNE_CRON = "0 3 * * *"
+
+
+def resolve_run_log_prune_cron(raw: Any) -> str:
+    """Resolve the ``WHEALTH_RUN_LOG_PRUNE_CRON`` setting.
+
+    Parameters
+    ----------
+    raw
+        The setting's value: a 5-field cron expression, or ``None`` for the
+        default (:data:`DEFAULT_RUN_LOG_PRUNE_CRON`).
+
+    Return value
+    ------------
+    str
+        The cron expression to schedule ``prune_run_logs`` with.
+    """
+    if raw is None:
+        return DEFAULT_RUN_LOG_PRUNE_CRON
+
+    if not isinstance(raw, str) or not croniter.is_valid(raw):
+        msg = (
+            "WHEALTH_RUN_LOG_PRUNE_CRON must be a cron expression "
+            f"(e.g. '0 3 * * *'); got {raw!r}"
+        )
+        raise ValueError(msg)
+
+    return raw
 
 
 @dataclass(frozen=True)
